@@ -4,151 +4,181 @@ import random
 import math
 
 pygame.init()
-
 SCREEN = pygame.display.set_mode((1280, 720))
-pygame.display.set_caption("Sungei Buloh")
+pygame.display.set_caption("Sentosa Reef - Cannon Game")
 
 def get_font(size):
-    return pygame.font.Font("assets/font.ttf", size)
+    return pygame.font.SysFont("comicsansms", size, bold=True)
 
-font = get_font(28)
-small_font = get_font(18)
-
-# ---------- Helpers ----------
+# ---- Stars ----
 def make_stars(n, w, h):
-    stars = []
-    for _ in range(n):
-        stars.append({
-            "x": random.randint(0, w - 1),
-            "y": random.randint(0, h - 1),
-            "sw": random.randint(1, 4)
-        })
-    return stars
+    return [{"x": random.randint(0, w-1), "y": random.randint(0, h-1), "r": random.randint(1, 3)} for _ in range(n)]
 
 def draw_stars(screen, stars):
     for s in stars:
-        pygame.draw.circle(screen, (250, 250, 210), (s["x"], s["y"]), s["sw"])
+        pygame.draw.circle(screen, (250, 250, 210), (s["x"], s["y"]), s["r"])
 
-def draw_ground(screen, h, w):
-    # top ground bar (like your rect(0,0,width,h))
-    pygame.draw.rect(screen, (181, 101, 29), (0, 0, w, h))  # "lightBrown-ish"
-
-def clamp_angle_deg(a):
-    # keep angle reasonable
-    while a < -180:
-        a += 360
-    while a > 180:
-        a -= 360
+def clamp_angle(a):
+    while a < -180: a += 360
+    while a >  180: a -= 360
     return a
 
-# ---------- Cannon Class ----------
-class Cannon:
-    def __init__(self, x, ground_h, w, h, color, left_key, right_key, shoot_key, side="left"):
-        self.x = x
-        self.ground_h = ground_h
-        self.w = w
-        self.h = h
+# ---- Bullet ----
+class Bullet:
+    SPEED = 14
+    LENGTH = 18  # segment length in pixels
+
+    def __init__(self, x, y, angle_deg, color):
+        rad = math.radians(angle_deg)
+        self.dx = math.cos(rad) * self.SPEED
+        self.dy = math.sin(rad) * self.SPEED
+        self.x = float(x)
+        self.y = float(y)
         self.color = color
+        self.alive = True
 
-        # In your p5 code, you start at a=90 and rotate().
-        # We'll store angle in degrees, 0 = pointing right, -90 = up.
-        # Start pointing up-ish:
-        self.angle = -90
-
-        self.left_key = left_key
-        self.right_key = right_key
-        self.shoot_key = shoot_key
-
-        self.shooting = False
-        self.laser_color = (139, 0, 139)  # darkMagenta
-        self.barrel_color = (240, 255, 255)  # honeyDew
-
-        self.side = side
-
-    def aim(self, keys):
-        if keys[self.left_key]:
-            self.angle += 1
-        if keys[self.right_key]:
-            self.angle -= 1
-        self.angle = clamp_angle_deg(self.angle)
-
-    def update_shoot(self, keys):
-        self.shooting = keys[self.shoot_key]
-
-    def get_base_pos(self):
-        # Similar to translate(self.x+self.w/2, self.y+self.h)
-        # We'll place cannon "body" under top bar
-        body_x = self.x
-        body_y = self.ground_h  # starts right under the top bar
-        base_x = body_x + self.w // 2
-        base_y = body_y + self.h
-        return body_x, body_y, base_x, base_y
+    def update(self, w, h):
+        self.x += self.dx
+        self.y += self.dy
+        if self.x < 0 or self.x > w or self.y < 0 or self.y > h:
+            self.alive = False
 
     def draw(self, screen):
-        body_x, body_y, base_x, base_y = self.get_base_pos()
+        # Draw as a short coloured segment (laser slice look)
+        tail_x = self.x - self.dx * (self.LENGTH / self.SPEED)
+        tail_y = self.y - self.dy * (self.LENGTH / self.SPEED)
+        pygame.draw.line(screen, self.color, (int(tail_x), int(tail_y)), (int(self.x), int(self.y)), 4)
 
-        # body rectangle
-        pygame.draw.rect(screen, self.color, (body_x, body_y, self.w, self.h), border_radius=6)
+    def hits(self, target):
+        fx, fy = target.x - self.x, target.y - self.y
+        return math.sqrt(fx*fx + fy*fy) < target.r
 
-        # base circle (like circle(0,0,self.w))
-        pygame.draw.circle(screen, self.color, (base_x, base_y), self.w // 2)
+# ---- Cannon ----
+class Cannon:
+    FIRE_COOLDOWN = 10   # frames between shots (lower = faster)
 
-        # barrel line: from base to barrel end
-        length = self.w // 2
+    def __init__(self, x, ground_h, w, h, color, left_key, right_key, shoot_key):
+        self.x         = x
+        self.ground_h  = ground_h
+        self.w         = w
+        self.h         = h
+        self.color     = color
+        self.angle     = -90
+        self.left_key  = left_key
+        self.right_key = right_key
+        self.shoot_key = shoot_key
+        self.shooting  = False
+        self.fire_timer = 0
+        self.bullet_color = tuple(min(255, c + 80) for c in color)  # lighter shade of cannon color
+
+    def aim(self, keys):
+        if keys[self.left_key]:  self.angle += 1.5
+        if keys[self.right_key]: self.angle -= 1.5
+        self.angle = clamp_angle(self.angle)
+
+    def update(self, keys, bullets):
+        self.shooting = keys[self.shoot_key]
+        self.fire_timer = max(0, self.fire_timer - 1)
+        if self.shooting and self.fire_timer == 0:
+            ex, ey = self.barrel_end()
+            bullets.append(Bullet(ex, ey, self.angle, self.bullet_color))
+            self.fire_timer = self.FIRE_COOLDOWN
+
+    def base_pos(self):
+        return self.x + self.w // 2, self.ground_h + self.h
+
+    def barrel_end(self):
+        bx, by = self.base_pos()
         rad = math.radians(self.angle)
-        end_x = base_x + int(math.cos(rad) * length)
-        end_y = base_y + int(math.sin(rad) * length)
+        return bx + int(math.cos(rad) * self.w // 2), by + int(math.sin(rad) * self.w // 2)
 
-        pygame.draw.line(screen, self.barrel_color, (base_x, base_y), (end_x, end_y), 10)
+    def draw(self, screen):
+        pygame.draw.rect(screen, self.color, (self.x, self.ground_h, self.w, self.h), border_radius=6)
+        bx, by = self.base_pos()
+        pygame.draw.circle(screen, self.color, (bx, by), self.w // 2)
+        ex, ey = self.barrel_end()
+        pygame.draw.line(screen, (240, 255, 255), (bx, by), (ex, ey), 10)
 
-        # laser line when shooting: from barrel end to far away
-        if self.shooting:
-            laser_len = 1400
-            laser_end_x = end_x + int(math.cos(rad) * laser_len)
-            laser_end_y = end_y + int(math.sin(rad) * laser_len)
-            pygame.draw.line(screen, self.laser_color, (end_x, end_y), (laser_end_x, laser_end_y), 6)
+# ---- Moving Animal Target ----
+SEA_ANIMALS = [
+    "Tortue marine", "Poisson-clown", "Requin", "Pieuvre",
+    "Otarie", "Hippocampe", "Calmar", "Raie manta",
+    "Dugong", "Homard"
+]
 
-# ---------- LEVEL3 ----------
+ANIMAL_COLORS = [
+    (34, 139, 34),
+    (255, 100, 0),
+    (70, 130, 180),
+    (148, 0, 211),
+    (160, 82, 45),
+    (255, 215, 0),
+    (0, 180, 180),
+    (200, 50, 150),
+    (100, 160, 80),
+    (210, 105, 30),
+]
+
+class Target:
+    def __init__(self, screen_w, screen_h, ground_h, index):
+        self.screen_w = screen_w
+        self.screen_h = screen_h
+        self.ground_h = ground_h
+        self.r     = 32
+        self.index = index % len(SEA_ANIMALS)
+        self.name  = SEA_ANIMALS[self.index]
+        self.color = ANIMAL_COLORS[self.index]
+        self.alive = True
+        self._place()
+
+    def _place(self):
+        self.x  = float(random.randint(100, self.screen_w - 100))
+        self.y  = float(random.randint(self.ground_h + 80, self.screen_h - 80))
+        speed   = random.uniform(1.5, 3.2)
+        angle   = random.uniform(0, 2 * math.pi)
+        self.vx = math.cos(angle) * speed
+        self.vy = math.sin(angle) * speed
+
+    def respawn(self):
+        self.alive = True
+        self._place()
+
+    def update(self):
+        self.x += self.vx
+        self.y += self.vy
+        if self.x - self.r < 0:
+            self.x = self.r;                     self.vx *= -1
+        if self.x + self.r > self.screen_w:
+            self.x = self.screen_w - self.r;     self.vx *= -1
+        if self.y - self.r < self.ground_h + 5:
+            self.y = self.ground_h + self.r + 5; self.vy *= -1
+        if self.y + self.r > self.screen_h:
+            self.y = self.screen_h - self.r;     self.vy *= -1
+
+    def draw(self, screen, font):
+        cx, cy = int(self.x), int(self.y)
+        pygame.draw.circle(screen, self.color, (cx, cy), self.r)
+        pygame.draw.circle(screen, (255, 255, 255), (cx, cy), self.r, 2)
+        label = font.render(self.name, True, (255, 255, 255))
+        screen.blit(label, (cx - label.get_width() // 2, cy + self.r + 4))
+
+# ---- LEVEL 3 ----
 def LEVEL3():
-    clock = pygame.time.Clock()
+    clock      = pygame.time.Clock()
+    W, H       = SCREEN.get_width(), SCREEN.get_height()
+    ground_h   = 10
+    stars      = make_stars(100, W, H)
+    font_sm    = get_font(13)
+    font_md    = get_font(24)
+    font_label = get_font(12)
 
-    W, H = SCREEN.get_width(), SCREEN.get_height()
-    ground_h = 10
+    c1 = Cannon(25,   ground_h, 50, 75, (220, 20,  60),  pygame.K_a,    pygame.K_d,     pygame.K_w)
+    c2 = Cannon(W-75, ground_h, 50, 75, (72,  61, 139),  pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP)
 
-    stars = make_stars(100, W, H)
-
-    # Left cannon (crimson): A/D aim, W shoot
-    c1 = Cannon(
-        x=25,
-        ground_h=ground_h,
-        w=50,
-        h=75,
-        color=(220, 20, 60),              # crimson
-        left_key=pygame.K_a,
-        right_key=pygame.K_d,
-        shoot_key=pygame.K_w,
-        side="left"
-    )
-
-    # Right cannon (darkSlateBlue): Left/Right aim, Up shoot
-    c2 = Cannon(
-        x=W - 25 - 50,
-        ground_h=ground_h,
-        w=50,
-        h=75,
-        color=(72, 61, 139),              # darkSlateBlue
-        left_key=pygame.K_LEFT,
-        right_key=pygame.K_RIGHT,
-        shoot_key=pygame.K_UP,
-        side="right"
-    )
-
+    targets = [Target(W, H, ground_h, i) for i in range(6)]
+    bullets = []
+    score   = 0
     frame_count = 0
-
-    # Title text lines (copied idea from your p5)
-    title_1 = "A bunch of animals from Madagascar found a boat and sailed away!! Help teleport them back to their home."
-    title_2 = "Press A / D to aim the crimson cannon and W to shoot"
-    title_3 = "Press LEFT / RIGHT to aim the dark slate cannon and UP to shoot"
 
     while True:
         clock.tick(60)
@@ -158,27 +188,65 @@ def LEVEL3():
             if event.type == pygame.QUIT:
                 pygame.quit()
                 sys.exit()
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                return
 
         keys = pygame.key.get_pressed()
-
-        # Update cannons
         c1.aim(keys)
         c2.aim(keys)
-        c1.update_shoot(keys)
-        c2.update_shoot(keys)
+        c1.update(keys, bullets)
+        c2.update(keys, bullets)
 
-        # Draw background
-        SCREEN.fill((100, 149, 237))  # cornflowerBlue-ish
+        # Update bullets
+        for b in bullets:
+            b.update(W, H)
+        bullets = [b for b in bullets if b.alive]
 
+        # Update targets
+        for t in targets:
+            t.update()
+
+        # Check bullet-target collisions
+        for b in bullets:
+            for t in targets:
+                if t.alive and b.alive and b.hits(t):
+                    t.alive = False
+                    b.alive = False
+                    score  += 10
+
+        # Respawn dead targets
+        for t in targets:
+            if not t.alive:
+                t.respawn()
+
+        # ---- Draw ----
+        SCREEN.fill((10, 20, 80))
         draw_stars(SCREEN, stars)
-        draw_ground(SCREEN, ground_h, W)
+        pygame.draw.rect(SCREEN, (181, 101, 29), (0, 0, W, ground_h))
 
+        for t in targets:
+            t.draw(SCREEN, font_label)
+        for b in bullets:
+            b.draw(SCREEN)
         c1.draw(SCREEN)
         c2.draw(SCREEN)
 
-        # Title text for first ~500 frames
+        # Score
+        sc = font_md.render(f"Score : {score}", True, (255, 255, 255))
+        SCREEN.blit(sc, (W // 2 - sc.get_width() // 2, 18))
+
+        # ESC hint
+        SCREEN.blit(font_sm.render("ECHAP = retour", True, (180, 180, 180)), (20, 18))
+
+        # Instructions for first 500 frames
         if frame_count < 500:
-            # bottom centered text
-            t1 = small_font.render(title_1, True, (255, 255, 255))
-            t2 = small_font.render(title_2, True, (220, 20, 60))
-            t
+            lines = [
+                ("Des creatures marines ont quitte le recif de Sentosa ! Teleportez-les chez elles.", (255, 255, 255)),
+                ("ROUGE : A / D pour viser,  W pour tirer", (220, 80, 80)),
+                ("BLEU  : GAUCHE / DROITE pour viser,  HAUT pour tirer", (150, 150, 255)),
+            ]
+            for i, (txt, col) in enumerate(lines):
+                surf = font_sm.render(txt, True, col)
+                SCREEN.blit(surf, (W // 2 - surf.get_width() // 2, H - 85 + i * 27))
+
+        pygame.display.update()
