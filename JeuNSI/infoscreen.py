@@ -20,49 +20,94 @@ def get_font_button(size):
 
 LOCATION_DATA = {
     "sungei": {
-        "name": "Sungei Buloh Wetland Reserve",
+        "name": "Reserve de zones humides de Sungei Buloh",
         "image": "assets/sungei_info.png",
         "facts": [
-            "Singapore's first ASEAN Heritage Park.",
-            "Home to migratory birds from Siberia and China.",
-            "Over 140 species of birds recorded here.",
-            "Estuarine crocodiles live in its waterways.",
-            "Covers 202 hectares of mangrove wetlands.",
+            "Premier parc du patrimoine de l'ASEAN a Singapour.",
+            "Refuge pour les oiseaux migrateurs de Siberie et de Chine.",
+            "Plus de 140 especes d'oiseaux recensees ici.",
+            "Des crocodiles marins vivent dans ses cours d'eau.",
+            "Couvre 202 hectares de zones humides de mangroves.",
         ],
     },
     "zoo": {
-        "name": "Singapore Zoo",
+        "name": "Zoo de Singapour",
         "image": "assets/zoo_info.png",
         "facts": [
-            "Opened in 1973 on the shores of Mandai Lake.",
-            "Home to over 2,400 animals across 300 species.",
-            "Famous for its open, moat-based enclosures.",
-            "Part of the Mandai Wildlife Reserve cluster.",
-            "One of the best zoos in the world.",
+            "Ouvert en 1973 sur les rives du lac Mandai.",
+            "Abrite plus de 2 400 animaux de 300 especes.",
+            "Celebre pour ses enclos ouverts sans barreaux.",
+            "Fait partie du complexe Mandai Wildlife Reserve.",
+            "L'un des meilleurs zoos au monde.",
         ],
     },
     "sentosa": {
-        "name": "Sentosa Island & Coral Reef",
+        "name": "Ile de Sentosa et recif de corail",
         "image": "assets/sentosa_info.png",
         "facts": [
-            "Sentosa means 'peace and tranquility' in Malay.",
-            "Home to the Sisters' Islands Marine Park.",
-            "Over 250 species of hard coral found nearby.",
-            "Singapore's only seahorse sanctuary is here.",
-            "The reef stretches along the south coast.",
+            "Sentosa signifie 'paix et tranquillite' en malais.",
+            "Abrite le parc marin des iles Sisters.",
+            "Plus de 250 especes de coraux durs a proximite.",
+            "Le seul sanctuaire d'hippocampes de Singapour.",
+            "Le recif s'etend le long de la cote sud.",
         ],
     },
     "bukit": {
-        "name": "Bukit Timah Nature Reserve",
+        "name": "Reserve naturelle de Bukit Timah",
         "image": "assets/bukit_info.png",
         "facts": [
-            "Singapore's highest hill at 163.63 metres.",
-            "One of the world's richest small forest patches.",
-            "Home to more tree species than all of North America.",
-            "Wild boars, pythons and eagles live here.",
-            "Covers 163 hectares of primary rainforest.",
+            "Point culminant de Singapour a 163,63 metres.",
+            "L'une des forets les plus riches en especes au monde.",
+            "Plus d'especes d'arbres qu'en Amerique du Nord entiere.",
+            "Sangliers, pythons et aigles y vivent en liberte.",
+            "Couvre 163 hectares de foret tropicale primaire.",
         ],
     },
+    "punggol": {
+        "name": "Voie navigable de Punggol",
+        "image": "assets/punggol_info.png",
+        "facts": [
+            "Premiere voie navigable ecologique de Singapour.",
+            "S'etend sur 4,2 km a travers le quartier de Punggol.",
+            "Les loutres a pelage lisse s'y sont installes en 2018.",
+            "Plus de 80 especes d'oiseaux observees sur les berges.",
+            "Relie le reservoir de Serangoon a celui de Punggol.",
+        ],
+    },
+    "jurong": {
+        "name": "Jurong Bird Park",
+        "image": "assets/jurong_info.png",
+        "facts": [
+            "L'un des plus grands parcs ornithologiques d'Asie.",
+            "Abrite plus de 3 500 oiseaux de 400 especes.",
+            "Ouvert en 1971 sur les pentes de la colline de Jurong.",
+            "Celebre pour sa voliere de la foret tropicale humide.",
+            "Desormais integre au complexe Mandai Wildlife Reserve.",
+        ],
+    },
+    "botanic": {
+        "name": "Jardins botaniques de Singapour",
+        "image": "assets/botanic_info.png",
+        "facts": [
+            "Premier site du patrimoine mondial de l'UNESCO a Singapour.",
+            "Fonde en 1859, l'un des plus anciens jardins tropicaux.",
+            "Abrite plus de 10 000 especes de plantes et d'orchidees.",
+            "Le National Orchid Garden compte 1 000 especes d'orchidees.",
+            "Couvre 74 hectares en plein coeur de Singapour.",
+        ],
+    },
+    "sentosa": {
+        "name": "Recif de Sentosa Serapong",
+        "image": "assets/sentosa_info.png",
+        "facts": [
+            "Sentosa signifie 'paix et tranquillite' en malais.",
+            "Abrite le parc marin des iles Sisters.",
+            "Plus de 250 especes de coraux durs a proximite.",
+            "Le seul sanctuaire d'hippocampes de Singapour.",
+            "Le recif s'etend le long de la cote sud.",
+        ],
+    },
+    
 }
 
 def wrap_text(text, font, max_width):
@@ -140,7 +185,7 @@ def show_info(location_key, game_func):
             SCREEN.blit(location_img, (60, 100))
         else:
             pygame.draw.rect(SCREEN, (30, 80, 50), (60, 100, 420, 280))
-            no_img = small_font.render("[ No image found ]", True, (200, 200, 200))
+            no_img = small_font.render("[ Aucune image trouvee ]", True, (200, 200, 200))
             SCREEN.blit(no_img, (160, 230))
 
         title_surf = title_font.render(data["name"], True, (255, 255, 255))
